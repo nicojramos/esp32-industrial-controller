@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 Industrial Controller</title>
+<meta name="claude:search" content="Engineering case study of a two-layer ESP32-S3 industrial controller PCB with relays for mains loads, opto-isolated 24 V inputs, RS-485 and USB-C. Shows a 3D render, copper layer views, isolation architecture, design decisions, layout statistics and the schematic.">
+<link rel="artifact-thumbnail" href="img/thumb.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE work: an engineer's case study, read by hiring clients
+   IDEA a component datasheet: front page with the part, key specs, then design notes
+   PICTURE the 3D board render on a soldermask-green field, then a layer viewer
+   COLOUR soldermask green ground band, white silk ink, copper accent, mains red, field amber
+   TYPE IBM Plex Sans 700 titles + Plex Sans text, Plex Mono for values and net names
+   LAYOUT title and summary across the top, render full width beneath, spec strip under it; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1512);--ink:light-dark(#14201b,#e8efeb);--mute:light-dark(#52625b,#9fb0a8);--rule:light-dark(#d7e0dc,#25332d);--panel:light-dark(#f2f6f4,#131e1a);--mask:#0e2e23;--mask2:#174535;--silk:#f4f7f2;--cu:light-dark(#b0621f,#e39a55);--mains:light-dark(#b3261e,#ff7a70);--field:light-dark(#9a6400,#f0b54a);--logic:light-dark(#1f7a55,#5fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);font-weight:700;margin-bottom:14px}
+h3{font-size:17px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9em}
+code{overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--mask);color:var(--silk);padding-bottom:0}
+.hero .top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 48px;align-items:end}
+.hero p{color:#c9d8d0;font-size:17px;margin:0}
+.status{display:inline-flex;gap:8px;align-items:center;border:1px solid #3d6b59;border-radius:4px;padding:6px 10px;font-size:14px;color:#dfe9e3}
+.status i{width:8px;height:8px;border-radius:50%;background:#6fe0a8;flex:none}
+.render{margin:24px auto 0;max-width:100%;width:auto;max-height:min(48vh,600px);object-fit:contain;filter:drop-shadow(0 22px 30px rgba(0,0,0,.45))}
+.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));border-top:1px solid #2f5747;margin-top:8px}
+.specs div{padding:16px 12px 22px 0}
+.specs b{display:block;font-size:clamp(24px,3vw,32px);font-weight:700;color:#fff;white-space:nowrap}
+.specs span{font-size:14px;color:#b5c8bf}
+.toc{display:flex;gap:6px 22px;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding-block:14px}
+.toc a{color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}
+.toc a:hover,.toc a:focus-visible{color:var(--cu);text-decoration:underline}
+@media(min-width:900px){.toc{position:sticky;top:0;background:var(--bg);z-index:5}}
+html{scroll-padding-top:72px}
+.lead{font-size:18px}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 10px minmax(0,1.6fr) 10px minmax(0,1fr);gap:0 14px;margin-top:20px}
+.zone{border-radius:8px;padding:14px;display:grid;gap:10px;align-content:start}
+.zone>h3{font-size:15px;margin:0}
+.z-field{background:color-mix(in srgb,var(--field) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--field) 45%,transparent)}
+.z-logic{background:color-mix(in srgb,var(--logic) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--logic) 45%,transparent)}
+.z-mains{background:color-mix(in srgb,var(--mains) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--mains) 45%,transparent)}
+.barrier{background:repeating-linear-gradient(180deg,var(--ink) 0 8px,transparent 8px 14px);width:3px;justify-self:center;opacity:.55}
+.blk{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;font-size:14px;line-height:1.4}
+.blk b{display:block;font-size:15px}
+.blk span{color:var(--mute)}
+.logic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chain{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.chain .blk{flex:1 1 7em}
+.chain em{font-style:normal;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mute);margin-top:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.viewer{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--mask);color:#fff;border-color:var(--mask)}
+.tabs button:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.stage{background:var(--mask);border-radius:8px;aspect-ratio:1.15;display:grid;place-items:center;padding:14px;overflow:hidden}
+.stage img{width:100%;height:100%;object-fit:contain}
+.cap{font-size:14px;color:var(--mute);margin-top:10px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px 36px}
+.note{border-top:2px solid var(--ink);padding-top:12px}
+.note.m{border-color:var(--mains)}.note.f{border-color:var(--field)}.note.l{border-color:var(--logic)}
+.note ul{margin:6px 0 0;padding-left:18px}
+.note li{margin-bottom:5px}
+.tag{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.alt{background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td:first-child{font-weight:600;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px}
+.bars div{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin-bottom:6px}
+.bars s{display:block;height:14px;background:var(--cu);border-radius:2px;text-decoration:none}
+.bars b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.drc{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin:14px 0}
+.drc div{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:12px}
+.drc b{font-size:28px;display:block;line-height:1.1}
+.drc span{font-size:14px;color:var(--mute)}
+.sch{background:#fff;border-radius:8px;border:1px solid var(--rule);padding:10px;overflow-x:auto}
+.sch img{min-width:760px;width:100%}
+.sch a{color:#1f4b8e}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+a{color:var(--cu)}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr);gap:12px}.barrier{width:auto;height:3px;background:repeating-linear-gradient(90deg,var(--ink) 0 8px,transparent 8px 14px);justify-self:stretch}.viewer,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hero .top{grid-template-columns:minmax(0,1fr)}.logic-grid{grid-template-columns:minmax(0,1fr)}table{font-size:14px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0}}
+@media(prefers-reduced-motion:no-preference){.stage img{transition:opacity .25s}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>ESP32-S3 industrial I/O controller</h1>
+        <p style="font-size:15px;color:#b5c8bf;margin-top:10px">Nicolas Ramos · PCB design and embedded systems</p>
+      </div>
+      <div>
+        <p>A compact two-layer board that runs from a 24 V DC panel supply and switches two mains loads. It reads two isolated 24 V inputs and talks RS-485 and USB-C. Designed from schematic to fabrication files in KiCad 9.</p>
+        <p style="margin-top:14px"><span class="status"><i></i>Design complete, DRC-clean, fabrication files released. Prototype not yet built.</span></p>
+      </div>
+    </div>
+    <img class="render" src="img/board-3d.webp" width="1479" height="1122" alt="3D render of the assembled board: ESP32-S3 module bottom left, two black Omron relays top right, green screw terminals along the top and right edges">
+    <div class="specs">
+      <div><b>78 × 66 mm</b><span>board outline</span></div>
+      <div><b>2 layers</b><span>FR-4, 1.6 mm</span></div>
+      <div><b>62 parts</b><span>47 SMD, 15 THT footprints</span></div>
+      <div><b>6.4 mm</b><span>mains creepage to low voltage</span></div>
+      <div><b>0 errors</b><span>unrouted nets and schematic parity</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="band toc" style="padding-block:14px" aria-label="Sections">
+  <div class="wrap" style="display:flex;gap:6px 22px;flex-wrap:wrap">
+    <a href="#architecture">Architecture</a><a href="#board">Board views</a><a href="#decisions">Design decisions</a><a href="#specs">Specifications</a><a href="#layout">Layout data</a><a href="#outputs">Deliverables</a><a href="#schematic">Schematic</a>
+  </div>
+</nav>
+
+<section class="band" id="architecture">
+  <div class="wrap">
+    <h2>Three domains, two isolation barriers</h2>
+    <p class="lead">The board is split into field wiring at 24 V, the 3.3 V / 5 V logic, and 250 VAC relay contacts. Optocouplers isolate the inputs, and the relays themselves isolate the outputs. The copper keeps each domain in its own area of the board.</p>
+    <div class="flow">
+      <div class="zone z-field">
+        <h3 style="color:var(--field)">24 V field side</h3>
+        <div class="blk"><b>Digital inputs DI1, DI2</b><span>4.7 kΩ 1206 + 1N4148, about 5 mA at 24 V</span></div>
+        <div class="blk"><b>Field return GND_FIELD</b><span>separate from logic ground</span></div>
+        <div class="blk"><b>Optocouplers PC817 ×2</b><span>SMDIP-4, the barrier for the inputs</span></div>
+      </div>
+      <div class="barrier" aria-hidden="true"></div>
+      <div class="zone z-logic">
+        <h3 style="color:var(--logic)">Logic (3.3 V / 5 V)</h3>
+        <div class="chain">
+          <div class="blk"><b>24 V in</b><span>J3</span></div><em>→</em>
+          <div class="blk"><b>Fuse 1.5 A</b><span>SS34, SMBJ26CA</span></div><em>→</em>
+          <div class="blk"><b>TPS54302</b><span>buck to 5.08 V</span></div><em>→</em>
+          <div class="blk"><b>AMS1117</b><span>3.3 V LDO</span></div>
+        </div>
+        <div class="logic-grid">
+          <div class="blk"><b>ESP32-S3-WROOM-1</b><span>Wi-Fi + BLE, native USB, antenna at the board edge</span></div>
+          <div class="blk"><b>USB-C (USB 2.0)</b><span>USBLC6-2SC6 ESD, 5.1 kΩ CC, VBUS diode-OR with the buck</span></div>
+          <div class="blk"><b>RS-485, SP3485</b><span>SM712 TVS, 120 Ω termination on jumper JP1</span></div>
+          <div class="blk"><b>Relay drivers</b><span>2N7002 low side, 1N4148 flyback, coils on 5 V</span></div>
+        </div>
+      </div>
+      <div class="barrier" aria-hidden="true"></div>
+      <div class="zone z-mains">
+        <h3 style="color:var(--mains)">250 VAC contacts</h3>
+        <div class="blk"><b>Omron G5LE-1 ×2</b><span>SPDT, coil-to-contact insulation is the barrier</span></div>
+        <div class="blk"><b>Terminals J6, J7</b><span>COM / NO / NC, 5.08 mm pitch</span></div>
+        <div class="blk"><b>Milled slots</b><span>coil ↔ contacts and relay ↔ relay</span></div>
+      </div>
+    </div>
+    <div class="legend"><span><i style="background:var(--field)"></i>Field, isolated by optocouplers</span><span><i style="background:var(--logic)"></i>Low-voltage logic</span><span><i style="background:var(--mains)"></i>Mains, isolated by relays and slots</span></div>
+  </div>
+</section>
+
+<section class="band alt" id="board">
+  <div class="wrap viewer">
+    <div>
+      <div class="tabs" role="tablist" aria-label="Board view">
+        <button role="tab" id="t-top" aria-selected="true" data-i="0">3D top</button>
+        <button role="tab" id="t-bot" aria-selected="false" data-i="1">3D bottom</button>
+        <button role="tab" id="t-fcu" aria-selected="false" data-i="2">Top copper</button>
+        <button role="tab" id="t-bcu" aria-selected="false" data-i="3">Bottom copper</button>
+      </div>
+      <div class="stage"><img id="view" src="img/board-top.webp" alt="Top view of the board"></div>
+      <p class="cap" id="cap"></p>
+    </div>
+    <div>
+      <h2>Mains on the right, logic on the left</h2>
+      <p>The relays and their terminals take the right half of the board, so their wiring leaves from one edge. The ESP32 module sits bottom left with its antenna over the board edge. Nothing on either layer runs under it.</p>
+      <p>The field inputs and their optocouplers sit in a band below the input terminals. The power stage runs down the left side, from the 24 V terminal to the buck converter and LDO.</p>
+      <p>The bottom side carries the ground pour, the stitching vias and the bottom silkscreen with the board name. Every component is on the top side, so the board needs one assembly pass.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="decisions">
+  <div class="wrap">
+    <h2>Design decisions</h2>
+    <div class="notes">
+      <div class="note m">
+        <div class="tag">Mains safety</div>
+        <h3>Spacing enforced by custom DRC rules</h3>
+        <ul>
+          <li>Net classes plus a custom rules file: 4 mm air clearance and 6.4 mm creepage from any mains net to low voltage.</li>
+          <li>6.4 mm from mains copper to the ground pour. 2.5 mm between the two relay circuits, which may sit on different phases.</li>
+          <li>1 mm milled slots lengthen the surface path between the coil and contact pins, and between the two relays.</li>
+          <li>Contact traces are 2.5 mm wide. That is about 5 A per contact on 1 oz copper, or 10 A on 2 oz.</li>
+          <li>The mounting hole nearest the mains terminals is specified for a nylon screw.</li>
+          <li>The G5LE gives basic insulation from coil to contact. Reinforced insulation would need a relay rated for it.</li>
+        </ul>
+      </div>
+      <div class="note f">
+        <div class="tag">Isolated inputs</div>
+        <h3>A fenced area for field wiring</h3>
+        <ul>
+          <li>Field nets (<code>DI1_24V</code>, <code>DI2_24V</code>, <code>GND_FIELD</code>) are confined to their own area. Logic nets are kept out of it.</li>
+          <li>A rule area blocks the ground pour there, so no logic copper gets close to the field side.</li>
+          <li>A 4.7 kΩ 1206 resistor sets about 5 mA at 24 V and dissipates about 0.11 W. A 1N4148 protects the LED against reverse wiring.</li>
+        </ul>
+      </div>
+      <div class="note l">
+        <div class="tag">Power</div>
+        <h3>Protected 24 V input, two ways to power the board</h3>
+        <ul>
+          <li>Input chain: 1812 fuse, then SS34 series diode for reverse polarity, then SMBJ26CA bidirectional TVS.</li>
+          <li>TPS54302 buck. With 100 k and 13.3 k feedback it gives 0.596 V × (1 + 100/13.3) = 5.08 V. The switch node is kept short and close to the inductor.</li>
+          <li>1N5819 diode-OR between buck 5 V and USB VBUS, so the board can be flashed from USB alone. An AMS1117 then makes 3.3 V.</li>
+        </ul>
+      </div>
+      <div class="note l">
+        <div class="tag">USB-C</div>
+        <h3>Hand-routed 0.5 mm-pitch fanout</h3>
+        <ul>
+          <li>A and B data pins are joined under the connector, so the cable works either way up. 22 Ω series resistors go to the ESP32 native USB.</li>
+          <li>USBLC6-2SC6 ESD array at the connector, and 5.1 kΩ pull-downs on CC1 and CC2 for a 5 V sink.</li>
+          <li>0.2 mm traces in the fanout, then 0.25 mm. One short bottom-layer bridge lets D+ cross D−.</li>
+        </ul>
+      </div>
+      <div class="note l">
+        <div class="tag">RS-485 and outputs</div>
+        <h3>Field bus and relay drivers</h3>
+        <ul>
+          <li>SP3485 half-duplex transceiver with a direction pin, and an SM712 asymmetric TVS rated −7 / +12 V.</li>
+          <li>The 120 Ω termination is selected by jumper JP1, for when the board sits at the end of the bus.</li>
+          <li>Relay coils switch through 2N7002 MOSFETs, with a 1 kΩ gate resistor, a 10 kΩ pull-down and a 1N4148 flyback diode.</li>
+        </ul>
+      </div>
+      <div class="note l">
+        <div class="tag">Routing and ground</div>
+        <h3>Two layers with solid ground</h3>
+        <ul>
+          <li>Ground pours on both layers, stitched about every 5 mm, and every ground pad has its own via. All vias are tented.</li>
+          <li>Mains, power and USB nets are routed by hand. The other signal nets use a scripted maze router that respects the mains keep-out, the isolated area and the antenna keep-out.</li>
+          <li>Bends are 45° chamfers. The few right angles left are short T-junction stubs or sit inside pads.</li>
+          <li>The ESP32 exposed pad has a grid of 0.3 mm thermal vias.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="specs">
+  <div class="wrap two">
+    <div>
+      <h2>Specifications</h2>
+      <table class="stack">
+        <thead><tr><th>Item</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Supply</td><td>24 V DC nominal (TVS standoff 26 V), or 5 V from USB-C</td></tr>
+          <tr><td>MCU</td><td>ESP32-S3-WROOM-1, Wi-Fi 2.4 GHz and Bluetooth LE</td></tr>
+          <tr><td>Relay outputs</td><td>2 × SPDT Omron G5LE-1, 5 V coil, up to 250 VAC</td></tr>
+          <tr><td>Digital inputs</td><td>2 × 24 V, opto-isolated (PC817)</td></tr>
+          <tr><td>Field bus</td><td>RS-485 half duplex, jumper-selected 120 Ω termination</td></tr>
+          <tr><td>USB</td><td>USB-C, USB 2.0 full speed, ESD protected</td></tr>
+          <tr><td>Programming</td><td>USB, or UART header J1 with BOOT and RESET buttons</td></tr>
+          <tr><td>Connectors</td><td>5.08 mm screw terminals: power, inputs, RS-485, 2 × relay</td></tr>
+          <tr><td>Mechanical</td><td>78 × 66 mm, 4 × M3 holes, all parts on the top side</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="layout">
+      <h2>Layout data</h2>
+      <table>
+        <tbody>
+          <tr><td>Track segments</td><td class="mono">511</td></tr>
+          <tr><td>Total track length</td><td class="mono">1.15 m (811 mm top, 342 mm bottom)</td></tr>
+          <tr><td>Vias</td><td class="mono">173 (171 × 0.6/0.3 mm, 2 × 0.8/0.4 mm)</td></tr>
+          <tr><td>Track widths</td><td class="mono">0.2 mm (USB fanout) to 2.5 mm (mains)</td></tr>
+          <tr><td>Default rules</td><td class="mono">0.25 mm track, 0.2 mm clearance</td></tr>
+        </tbody>
+      </table>
+      <h3 style="margin-top:22px">Track segments by width</h3>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="outputs">
+  <div class="wrap two">
+    <div>
+      <h2>Ready to order</h2>
+      <p>The release package is generated straight from the KiCad project. Any common PCB house can build and assemble from it.</p>
+      <table>
+        <tbody>
+          <tr><td>Gerber X2</td><td>Copper, mask, paste and silkscreen on both sides, plus the board outline with slots</td></tr>
+          <tr><td>Drill</td><td>Excellon in mm, plated and non-plated holes in separate files</td></tr>
+          <tr><td>BOM</td><td>CSV grouped by value and footprint: 33 lines, 62 parts</td></tr>
+          <tr><td>Pick and place</td><td>CSV with origin at the board's bottom-left corner</td></tr>
+          <tr><td>Assembly drawing</td><td>PDF of the top side with reference designators</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2>Design rule check</h2>
+      <div class="drc">
+        <div><b>0</b><span>unrouted connections</span></div>
+        <div><b>0</b><span>schematic-to-board mismatches</span></div>
+        <div><b>18</b><span>warnings, all reviewed</span></div>
+      </div>
+      <p>17 warnings flag silkscreen clipped by the board edge, which is cosmetic. One flags the ESP32 footprint as different from the library, which is intentional: its exposed pad was changed to use 0.3 mm thermal vias.</p>
+      <p>Next step: build a prototype run, then bring up the power stage, USB, RS-485 and both relays on the bench.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="schematic">
+  <div class="wrap">
+    <h2>Schematic</h2>
+    <p>One A4 sheet, drawn in KiCad 9. Scroll sideways on small screens, or <a href="img/schematic.svg" target="_blank" rel="noopener">open it full size</a>.</p>
+    <div class="sch"><img src="img/schematic.svg" alt="Full schematic of the ESP32 industrial controller" loading="lazy"></div>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:24px">
+  <div class="wrap">Designed by Nicolas Ramos in KiCad 9.0, December 2026. Source files, Gerbers and BOM: <a href="https://github.com/nicojramos/esp32-industrial-controller">github.com/nicojramos/esp32-industrial-controller</a>. Renders and copper plots are exported from the released board file.</div>
+</footer>
+
+<script>
+{
+  const views = [
+    ['img/board-top.webp', 'Top side, 3D render. Relays and mains terminals on the right, ESP32-S3 bottom left.'],
+    ['img/board-bottom.webp', 'Bottom side, 3D render. Ground pour, stitching vias and the 1 mm isolation slots.'],
+    ['img/copper-top.svg', 'Top copper. Wide mains traces on the right, the power stage on the left, the USB-C fanout near the bottom.'],
+    ['img/copper-bottom.svg', 'Bottom copper. Mostly ground pour; signal crossings sit in the logic area.']
+  ];
+  const tabs = [...document.querySelectorAll('.tabs button')];
+  const img = document.getElementById('view'), cap = document.getElementById('cap');
+  const show = i => {
+    tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
+    img.src = views[i][0]; img.alt = views[i][1]; cap.textContent = views[i][1];
+  };
+  tabs.forEach((t, i) => t.addEventListener('click', () => show(i)));
+  document.querySelector('.tabs').addEventListener('keydown', e => {
+    const i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const n = (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      show(n); tabs[n].focus(); e.preventDefault();
+    }
+  });
+  show(0);
+
+  const widths = [[0.2, 17], [0.25, 283], [0.3, 18], [0.4, 93], [0.5, 22], [0.6, 19], [0.8, 40], [1.0, 1], [1.5, 2], [2.5, 16]];
+  const max = Math.max(...widths.map(w => w[1]));
+  document.getElementById('bars').innerHTML = widths.map(([w, n]) =>
+    `<div><span class="mono">${w.toFixed(2)} mm</span><s style="width:${Math.max(1.5, n / max * 100)}%"></s><b>${n}</b></div>`).join('');
+}
+</script>
+</body>
+</html>

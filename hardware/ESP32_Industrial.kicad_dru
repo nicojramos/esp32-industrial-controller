@@ -1,0 +1,20 @@
+(version 1)
+
+# ---- Aislamiento 220 V (contactos de rele / J6 / J7) contra baja tension ----
+# Se excluye el par pad-pad dentro del propio rele (aislamiento interno del G5LE).
+(rule "220V a baja tension: distancia en aire"
+  (condition "A.hasNetclass('MAINS_220V') && !B.hasNetclass('MAINS_220V') && B.Type != 'Zone' && !(A.memberOfFootprint('K*') && B.memberOfFootprint('K*'))")
+  (constraint clearance (min 4mm)))
+
+(rule "220V a plano de cobre"
+  (condition "A.hasNetclass('MAINS_220V') && B.Type == 'Zone' && !B.hasNetclass('MAINS_220V')")
+  (constraint clearance (min 6.4mm)))
+
+(rule "220V a baja tension: distancia superficial"
+  (condition "A.hasNetclass('MAINS_220V') && !B.hasNetclass('MAINS_220V') && !(A.memberOfFootprint('K*') && B.memberOfFootprint('K*'))")
+  (constraint creepage (min 6.4mm)))
+
+# ---- Entre los circuitos de los dos reles (pueden ser fases distintas) ----
+(rule "Rele 1 a rele 2"
+  (condition "A.NetName == 'Net-(J6-*' && B.NetName == 'Net-(J7-*'")
+  (constraint clearance (min 2.5mm)))
